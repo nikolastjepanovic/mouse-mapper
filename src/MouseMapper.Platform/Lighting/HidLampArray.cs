@@ -26,7 +26,7 @@ namespace MouseMapper.Platform.Lighting
     /// A device that follows the HID "Lighting and Illumination" standard (usage page 0x59, LampArray).
     /// Talks to the device directly with HID feature reports, so it also works while another window has the focus.
     /// </summary>
-    public sealed class HidLampArray : IDisposable
+    public sealed class HidLampArray : IDisposable, ILampTarget
     {
         private const ushort Page = 0x59;
         private const ushort UAttributesReport = 0x02, ULampCount = 0x03, UWidth = 0x04, UHeight = 0x05, UDepth = 0x06, UKind = 0x07, UMinInterval = 0x08;
@@ -79,6 +79,9 @@ namespace MouseMapper.Platform.Lighting
         /// <summary>How many lamps one update report carries.</summary>
         public int LampsPerReport => _slotId?.Length ?? 0;
         public int FailedWrites { get; private set; }
+        public bool IsKeyboard => Kind == 1;
+        public bool FullColor => true;
+        bool ILampTarget.ApplyNative(LightingProfile profile) => false;
         /// <summary>The device's lighting reports as Windows parsed them, for the log.</summary>
         public string Layout { get; private set; }
 
@@ -108,7 +111,10 @@ namespace MouseMapper.Platform.Lighting
         // ---- discovery -------------------------------------------------------------------------------------
 
         /// <summary>Device paths of every connected HID collection that is a LampArray.</summary>
-        public static List<string> FindPaths()
+        public static List<string> FindPaths() => AllHidPaths().Where(IsLampArray).ToList();
+
+        /// <summary>Device paths of every connected HID collection.</summary>
+        internal static List<string> AllHidPaths()
         {
             var result = new List<string>();
             Guid hid;
@@ -129,7 +135,7 @@ namespace MouseMapper.Platform.Lighting
                         Marshal.WriteInt32(detail, IntPtr.Size == 8 ? 8 : 6);
                         if (!HidNative.SetupDiGetDeviceInterfaceDetail(set, ref data, detail, needed, ref needed, IntPtr.Zero)) continue;
                         var path = Marshal.PtrToStringUni(IntPtr.Add(detail, 4));
-                        if (!string.IsNullOrEmpty(path) && IsLampArray(path)) result.Add(path);
+                        if (!string.IsNullOrEmpty(path)) result.Add(path);
                     }
                     finally { Marshal.FreeHGlobal(detail); }
                 }
@@ -510,6 +516,7 @@ namespace MouseMapper.Platform.Lighting
     {
         public const int Success = 0x00110000;
         public const int Feature = 2;
+        public const uint Overlapped = 0x40000000;
         public const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, ShareReadWrite = 3, OpenExisting = 3;
         public const uint DIGCF_PRESENT = 2, DIGCF_DEVICEINTERFACE = 0x10;
         public static readonly IntPtr InvalidHandle = new IntPtr(-1);

@@ -134,6 +134,9 @@ namespace MouseMapper.Core.Lighting
             }
         }
 
+        /// <summary>Effects that still make sense when only the brightness of a light can change.</summary>
+        public static bool WorksWithoutColor(LightEffect e) => e == LightEffect.Unchanged || e == LightEffect.Off || e == LightEffect.Static || e == LightEffect.Breathing;
+
         public static bool UsesColor1(LightEffect e) => e == LightEffect.Static || e == LightEffect.Breathing || e == LightEffect.Gradient || e == LightEffect.Sparkle || e == LightEffect.Reactive;
         public static bool UsesColor2(LightEffect e) => e == LightEffect.Gradient || e == LightEffect.Sparkle || e == LightEffect.Reactive;
         public static bool UsesSpeed(LightEffect e) => e != LightEffect.Unchanged && e != LightEffect.Off && e != LightEffect.Static;

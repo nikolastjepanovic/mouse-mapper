@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -93,8 +93,7 @@ namespace MouseMapper.App
             Engine = new InputEngine();
             LightingProfiles = LightingStore.Load();
             Lighting = new LightingEngine();
-            Lighting.SetProfiles(LightingProfiles.All);
-            Lighting.DevicesChanged += () => Dispatcher.BeginInvoke(new Action(RaiseStateChanged));
+            Lighting.DevicesChanged += () => Dispatcher.BeginInvoke(new Action(() => { ApplyLighting(); RaiseStateChanged(); }));
             Engine.DevicesChanged += () => Dispatcher.BeginInvoke(new Action(OnDevicesChanged));
             Engine.PausedChanged += () => Dispatcher.BeginInvoke(new Action(RaiseStateChanged));
             ApplyMappings();
@@ -139,7 +138,24 @@ namespace MouseMapper.App
         }
 
         /// <summary>Hands the current lighting profiles to the lighting engine. Call after every change to one.</summary>
-        public void ApplyLighting() => Lighting.SetProfiles(LightingProfiles.All);
+        public void ApplyLighting()
+        {
+            // A device that is not shown on the Lighting page is not touched either.
+            var hidden = new System.Collections.Generic.HashSet<string>(Lighting.Devices.Where(IsLightingHidden).Select(d => d.Key), StringComparer.OrdinalIgnoreCase);
+            Lighting.SetProfiles(LightingProfiles.All.Where(p => !hidden.Contains(p.DeviceKey)));
+        }
+
+        /// <summary>
+        /// Keyboards stay off the Lighting page, like they stay off the Mice page: a device that calls itself a keyboard,
+        /// or one the Mice page hides. "It is a mouse" and the setting that lists keyboards bring it back.
+        /// </summary>
+        public bool IsLightingHidden(LightingDevice device)
+        {
+            if (Settings.ShowKeyboardLikeDevices || Settings.ConfirmedMice.Contains(device.Key, StringComparer.OrdinalIgnoreCase)) return false;
+            if (device.IsKeyboard || Settings.HiddenDevices.Contains(device.Key, StringComparer.OrdinalIgnoreCase)) return true;
+            var mouse = Engine.Devices.FirstOrDefault(d => string.Equals(d.Key, device.Key, StringComparison.OrdinalIgnoreCase));
+            return mouse != null && mouse.LooksLikeKeyboard;
+        }
 
         public bool IsHidden(MouseDevice device) => IsAutoHidden(device) || Settings.HiddenDevices.Contains(device.Key, StringComparer.OrdinalIgnoreCase);
 
@@ -153,12 +169,15 @@ namespace MouseMapper.App
             Settings.HiddenDevices.RemoveAll(k => string.Equals(k, deviceKey, StringComparison.OrdinalIgnoreCase));
             if (!Settings.ConfirmedMice.Contains(deviceKey, StringComparer.OrdinalIgnoreCase)) Settings.ConfirmedMice.Add(deviceKey);
             Settings.Save();
+            ApplyLighting();
         }
 
         /// <summary>Hands the current profiles to the input engine. Call after every change to a mapping.</summary>
         public void ApplyMappings()
         {
             Engine.SetMappings(Settings.RemappingEnabled ? Profiles.BuildMappingTable() : null);
+            // Hiding a device or listing keyboards again also changes which lights are driven.
+            if (Lighting != null) ApplyLighting();
             RaiseStateChanged();
         }
 

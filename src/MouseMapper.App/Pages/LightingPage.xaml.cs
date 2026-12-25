@@ -40,8 +40,6 @@ namespace MouseMapper.App.Pages
         public LightingPage()
         {
             InitializeComponent();
-            foreach (var effect in LightEffectInfo.All)
-                EffectBox.Items.Add(new ComboBoxItem { Content = LightEffectInfo.Name(effect), Tag = effect });
             BuildPresets(Color1Presets, 1);
             BuildPresets(Color2Presets, 2);
             _previewTimer.Tick += (s, e) => UpdatePreview();
@@ -77,7 +75,11 @@ namespace MouseMapper.App.Pages
         public void RefreshView()
         {
             _loading = true;
-            var devices = _app.Lighting.Devices;
+            var all = _app.Lighting.Devices;
+            var devices = all.Where(d => !_app.IsLightingHidden(d)).ToList();
+            var keyboards = all.Where(_app.IsLightingHidden).Select(d => new KeyValuePair<string, string>(d.Key, _app.LightingName(d) + " is not shown: it is a keyboard. ")).ToList();
+            HiddenList.ItemsSource = keyboards;
+            HiddenList.Visibility = keyboards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             var cards = devices.Select(d =>
             {
                 var profile = _app.LightingProfiles.Find(d.Key);
@@ -87,7 +89,7 @@ namespace MouseMapper.App.Pages
                     Device = d,
                     Name = _app.LightingName(d),
                     Kind = d.KindName,
-                    Details = d.LampCount + (d.LampCount == 1 ? " light" : " lights") + " · " + Math.Round(d.Width) + " × " + Math.Round(d.Height) + " mm",
+                    Details = d.LampCount + (d.LampCount == 1 ? " light" : " lights") + (d.FullColor ? " · " + Math.Round(d.Width) + " × " + Math.Round(d.Height) + " mm" : " · one colour, brightness only"),
                     Badge = effect == LightEffect.Unchanged ? "left as it is" : LightEffectInfo.Name(effect),
                     BadgeBrush = effect == LightEffect.Unchanged ? Res("MutedBrush") : Res("OkBrush")
                 };
@@ -104,7 +106,7 @@ namespace MouseMapper.App.Pages
                 : cards.Count == 1 ? "1 device with controllable lights found." : cards.Count + " devices with controllable lights found.";
 
             // Mice that are connected but have no standard lighting, so nobody wonders where they are.
-            var lit = new HashSet<string>(devices.Select(d => d.Key), StringComparer.OrdinalIgnoreCase);
+            var lit = new HashSet<string>(all.Select(d => d.Key), StringComparer.OrdinalIgnoreCase);
             var without = _app.Engine.Devices.Where(d => !lit.Contains(d.Key)).Select(d => _app.DisplayName(d)).Distinct().ToList();
             OtherDevicesText.Visibility = without.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             OtherDevicesText.Text = "Connected without standard lighting: " + string.Join(", ", without) + ".";
@@ -117,6 +119,11 @@ namespace MouseMapper.App.Pages
             if (card == null) return;
             _loading = true;
             var profile = Profile;
+            bool colour = card.Device.FullColor;
+            if (!colour && !LightEffectInfo.WorksWithoutColor(profile.Effect)) profile.Effect = LightEffect.Unchanged;
+            EffectBox.Items.Clear();
+            foreach (var effect in LightEffectInfo.All.Where(x => colour || LightEffectInfo.WorksWithoutColor(x)))
+                EffectBox.Items.Add(new ComboBoxItem { Content = !colour && effect == LightEffect.Static ? "Steady light" : LightEffectInfo.Name(effect), Tag = effect });
             foreach (ComboBoxItem item in EffectBox.Items)
                 if ((LightEffect)item.Tag == profile.Effect) EffectBox.SelectedItem = item;
             SpeedSlider.Value = profile.Speed;
@@ -130,8 +137,8 @@ namespace MouseMapper.App.Pages
             int keys = d.Lamps.Count(l => (l.Purposes & 1) != 0), fullColour = d.Lamps.Count(l => l.FullColor);
             AboutText.Text = d.Name + " · " + d.KindName + " · id " + d.Key + "\n" +
                              d.LampCount + " lights" + (keys > 0 && keys < d.LampCount ? " (" + keys + " under keys or buttons, " + (d.LampCount - keys) + " decorative)" : string.Empty) +
-                             ", " + (fullColour == d.LampCount ? "all of them full colour" : fullColour + " of them full colour") + ".\n" +
-                             "Lit area " + Math.Round(d.Width) + " × " + Math.Round(d.Height) + " mm.";
+                             ", " + (!d.FullColor ? "one fixed colour: only the brightness can be set" : fullColour == d.LampCount ? "all of them full colour" : fullColour + " of them full colour") + ".\n" +
+                             (d.FullColor ? "Lit area " + Math.Round(d.Width) + " × " + Math.Round(d.Height) + " mm." : "Indicator lights (DPI, battery) are left alone. The mouse cannot be asked for its own stored lighting: when mouse-mapper lets go, it is left breathing slowly at full brightness, and replugging it brings its own setting back.");
             BuildPreview(d);
         }
 
@@ -140,9 +147,10 @@ namespace MouseMapper.App.Pages
             var profile = Profile;
             if (profile == null) return;
             var effect = profile.Effect;
-            EffectNote.Text = LightEffectInfo.Describe(effect);
-            Color1Panel.Visibility = LightEffectInfo.UsesColor1(effect) ? Visibility.Visible : Visibility.Collapsed;
-            Color2Panel.Visibility = LightEffectInfo.UsesColor2(effect) ? Visibility.Visible : Visibility.Collapsed;
+            bool colour = Selected?.Device.FullColor != false;
+            EffectNote.Text = colour ? LightEffectInfo.Describe(effect) : DescribeWithoutColor(effect);
+            Color1Panel.Visibility = colour && LightEffectInfo.UsesColor1(effect) ? Visibility.Visible : Visibility.Collapsed;
+            Color2Panel.Visibility = colour && LightEffectInfo.UsesColor2(effect) ? Visibility.Visible : Visibility.Collapsed;
             SpeedPanel.Visibility = LightEffectInfo.UsesSpeed(effect) ? Visibility.Visible : Visibility.Collapsed;
             BrightnessPanel.Visibility = effect == LightEffect.Unchanged || effect == LightEffect.Off ? Visibility.Collapsed : Visibility.Visible;
             Color1Label.Text = effect == LightEffect.Reactive ? "Ring colour" : effect == LightEffect.Sparkle ? "Sparkle colour" : LightEffectInfo.UsesColor2(effect) ? "First colour" : "Colour";
@@ -152,6 +160,16 @@ namespace MouseMapper.App.Pages
             PreviewNote.Text = effect == LightEffect.Unchanged
                 ? "mouse-mapper is not touching this device. Choose an effect below to start."
                 : "Live picture of what mouse-mapper is sending to the device right now.";
+        }
+
+        private static string DescribeWithoutColor(LightEffect effect)
+        {
+            switch (effect)
+            {
+                case LightEffect.Static: return "The light stays on at the brightness below. Its colour is fixed by the device.";
+                case LightEffect.Breathing: return "The light fades in and out. The mouse does the fading itself, so it stays smooth.";
+                default: return LightEffectInfo.Describe(effect);
+            }
         }
 
         // ---- changes -------------------------------------------------------------------------------------------
@@ -227,6 +245,15 @@ namespace MouseMapper.App.Pages
             if (_loading) return;
             _selectedKey = Selected?.Device.Key;
             LoadSelected();
+        }
+
+        /// <summary>The user wants this device listed although it is a keyboard.</summary>
+        private void ShowDevice_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkContentElement)?.DataContext is KeyValuePair<string, string> item)) return;
+            _app.ConfirmMouse(item.Key);
+            _selectedKey = item.Key;
+            _app.ApplyMappings();
         }
 
         private void Refresh_Click(object sender, RoutedEventArgs e)

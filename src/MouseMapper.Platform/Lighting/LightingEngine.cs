@@ -12,7 +12,7 @@ namespace MouseMapper.Platform.Lighting
     /// <summary>A connected device whose lights can be set, as the pages see it.</summary>
     public sealed class LightingDevice
     {
-        internal HidLampArray Hid;
+        internal ILampTarget Hid;
         internal bool Controlled;
         internal int Failures;
         internal long LastSentMs = long.MinValue;
@@ -23,6 +23,10 @@ namespace MouseMapper.Platform.Lighting
         public string Key { get; internal set; }
         public string Name { get; internal set; }
         public string KindName { get; internal set; }
+        /// <summary>The device describes itself as a keyboard.</summary>
+        public bool IsKeyboard { get; internal set; }
+        /// <summary>false: one fixed colour, only the brightness can be set.</summary>
+        public bool FullColor { get; internal set; }
         public int LampCount { get; internal set; }
         /// <summary>Size of the lit area in millimetres.</summary>
         public double Width { get; internal set; }
@@ -115,8 +119,13 @@ namespace MouseMapper.Platform.Lighting
 
         private void Scan()
         {
-            List<string> paths;
-            try { paths = HidLampArray.FindPaths(); }
+            List<string> paths, logitech;
+            try
+            {
+                paths = HidLampArray.FindPaths();
+                logitech = LogitechLed.FindPaths();
+                paths.AddRange(logitech);
+            }
             catch (Exception ex) { Log.Error("Looking for lighting devices", ex); return; }
             bool changed = false;
             lock (_gate)
@@ -133,7 +142,7 @@ namespace MouseMapper.Platform.Lighting
                 {
                     if (_failedPaths.Contains(path) || _devices.Any(d => string.Equals(d.Hid.Path, path, StringComparison.OrdinalIgnoreCase))) continue;
                     string error;
-                    var hid = HidLampArray.Open(path, out error);
+                    ILampTarget hid = logitech.Contains(path) ? (ILampTarget)LogitechLed.Open(path, out error) : HidLampArray.Open(path, out error);
                     if (hid == null)
                     {
                         _failedPaths.Add(path);
@@ -148,15 +157,16 @@ namespace MouseMapper.Platform.Lighting
             if (changed) DevicesChanged?.Invoke();
         }
 
-        private static LightingDevice Wrap(HidLampArray hid)
+        private static LightingDevice Wrap(ILampTarget hid)
         {
             double minX = hid.Lamps.Min(l => l.X), maxX = hid.Lamps.Max(l => l.X), minY = hid.Lamps.Min(l => l.Y), maxY = hid.Lamps.Max(l => l.Y);
             double spanX = Math.Max(1, maxX - minX), spanY = Math.Max(1, maxY - minY);
             return new LightingDevice
             {
-                Hid = hid, Key = hid.Key, Name = hid.Name, KindName = hid.KindName, LampCount = hid.Lamps.Count,
+                Hid = hid, Key = hid.Key, Name = hid.Name, KindName = hid.KindName, IsKeyboard = hid.IsKeyboard, FullColor = hid.FullColor, LampCount = hid.Lamps.Count,
                 Width = Math.Max(hid.Width, maxX), Height = Math.Max(hid.Height, maxY), Lamps = hid.Lamps,
-                Points = hid.Lamps.Select(l => new LampPoint((l.X - minX) / spanX, (l.Y - minY) / spanY)).ToArray(),
+                Points = hid.Lamps.Count == 1 ? new[] { new LampPoint(0.5, 0.5) }
+                    : hid.Lamps.Select(l => new LampPoint((l.X - minX) / spanX, (l.Y - minY) / spanY)).ToArray(),
                 Frame = new Rgb[hid.Lamps.Count]
             };
         }
@@ -202,8 +212,24 @@ namespace MouseMapper.Platform.Lighting
                 }
 
                 var frame = new Rgb[device.Points.Length];
+                var original = profile;
+                if (!device.FullColor)
+                {
+                    // One fixed colour: effects are drawn in white on black and only the brightness is sent.
+                    profile = profile.Clone();
+                    profile.Color1 = Rgb.White;
+                    profile.Color2 = Rgb.Black;
+                }
                 LightEffects.Render(profile, device.Points, now / 1000.0 - device.EffectStart, ages, frame);
                 lock (_gate) device.Frame = frame;
+
+                if (!device.FullColor)
+                {
+                    // The device fades by itself: it is told the effect once, the frame above is only the on-screen picture.
+                    if (device.Hid.ApplyNative(original)) device.Failures = 0;
+                    else if (++device.Failures >= 10) _rescan = true;
+                    continue;
+                }
 
                 // Unchanged pictures are sent again only now and then, in case something else wrote to the device.
                 bool same = device.Sent != null && device.Sent.Length == frame.Length;

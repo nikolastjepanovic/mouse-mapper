@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.1] – 2026-12-25
+
+### Added
+- Lighting for Logitech mice with a single-colour logo light (HID++ feature 0x1300, tried on a G402): off, steady or breathing, with brightness and speed.
+
+### Changed
+- Keyboards are no longer listed on the Lighting page unless you choose "Show it anyway", and a device that is not listed is not touched.
+
 ## [0.2.0] – 2026-12-25
 
 ### Added

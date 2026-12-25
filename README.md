@@ -56,7 +56,7 @@ No installation. Settings and mouse profiles are stored in the `data` folder nex
 Every release lists the **SHA-256** hash of each file (also in `SHA256SUMS.txt`) and links to a **VirusTotal** scan of the exact files; see [virustotal/README.md](virustotal/README.md).
 
 ```powershell
-Get-FileHash .\mouse-mapper-0.2.0-portable.zip -Algorithm SHA256
+Get-FileHash .\mouse-mapper-0.2.1-portable.zip -Algorithm SHA256
 ```
 
 ## Features
@@ -86,7 +86,9 @@ The **Lighting** page lists every connected device that follows the open standar
 - Nothing is touched until you pick an effect. *Leave as it is* and exiting the app both give the device its own lighting back.
 - Effects keep running while another window has the focus, because the colours are sent to the device directly.
 - Only one program should set the lights. If colours flicker or jump back, turn off lighting for that device in the maker's software or in *Windows Settings › Personalization › Dynamic Lighting*.
-- Devices that only speak their maker's private lighting protocol (most older mice) are not listed.
+- Logitech mice with a single-colour logo light that software can set (for example the G402) are listed too: off, steady or breathing, with brightness and speed. The colour is fixed by the mouse.
+- Keyboards are left out, like on the Mice page; *Show it anyway* lists one.
+- Other devices that only speak their maker's private lighting protocol are not listed.
 - A device cannot be asked which colour it shows right now; the picture is what mouse-mapper is sending.
 
 ## How it works
