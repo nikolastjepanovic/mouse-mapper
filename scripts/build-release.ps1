@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Builds a release of mouse-detector into .\dist:
-    - mouse-detector-<version>-portable.zip
+  Builds a release of mouse-mapper into .\dist:
+    - mouse-mapper-<version>-portable.zip
     - SHA256SUMS.txt
   Nothing is uploaded anywhere.
 #>
@@ -15,27 +15,27 @@ Set-Location $root
 
 [xml]$props = Get-Content (Join-Path $root 'Directory.Build.props')
 $version = $props.Project.PropertyGroup.Version
-Write-Host "mouse-detector $version" -ForegroundColor Cyan
+Write-Host "mouse-mapper $version" -ForegroundColor Cyan
 
 $dist = Join-Path $root 'dist'
-$stage = Join-Path $dist "mouse-detector-$version"
+$stage = Join-Path $dist "mouse-mapper-$version"
 if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory -Path $stage | Out-Null
 
 Write-Host 'Building…'
-dotnet build mouse-detector.sln -c Release -nologo -v q
+dotnet build mouse-mapper.sln -c Release -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
 if (-not $SkipTests) {
     Write-Host 'Testing…'
-    dotnet test tests/MouseDetector.Tests -c Release --no-build -nologo -v q
+    dotnet test tests/MouseMapper.Tests -c Release --no-build -nologo -v q
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 }
 
-$appBin = Join-Path $root 'src\MouseDetector.App\bin\Release\net48'
+$appBin = Join-Path $root 'src\MouseMapper.App\bin\Release\net48'
 $files = @(
-    "$appBin\mouse-detector.exe", "$appBin\mouse-detector.exe.config",
-    "$appBin\MouseDetector.Core.dll", "$appBin\MouseDetector.Platform.dll"
+    "$appBin\mouse-mapper.exe", "$appBin\mouse-mapper.exe.config",
+    "$appBin\MouseMapper.Core.dll", "$appBin\MouseMapper.Platform.dll"
 )
 foreach ($f in $files) {
     if (-not (Test-Path $f)) { throw "Missing build output: $f" }
@@ -45,8 +45,8 @@ Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 Copy-Item (Join-Path $root 'README.md') (Join-Path $stage 'README.md')
 
 # Portable ZIP: includes portable.txt so settings stay next to the exe.
-Set-Content -Path (Join-Path $stage 'portable.txt') -Encoding ascii -Value 'This file makes mouse-detector store its settings in the "data" folder next to the exe. Delete it to use %APPDATA%\mouse-detector instead.'
-$zip = Join-Path $dist "mouse-detector-$version-portable.zip"
+Set-Content -Path (Join-Path $stage 'portable.txt') -Encoding ascii -Value 'This file makes mouse-mapper store its settings in the "data" folder next to the exe. Delete it to use %APPDATA%\mouse-mapper instead.'
+$zip = Join-Path $dist "mouse-mapper-$version-portable.zip"
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
 Remove-Item $stage -Recurse -Force
 Write-Host "Portable: $zip"

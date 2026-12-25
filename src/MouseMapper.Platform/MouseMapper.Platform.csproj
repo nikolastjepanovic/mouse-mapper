@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>MouseMapper.Platform</RootNamespace>
+    <AssemblyName>MouseMapper.Platform</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MouseMapper.Core\MouseMapper.Core.csproj" />
+  </ItemGroup>
+</Project>

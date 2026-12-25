@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>MouseMapper.App</RootNamespace>
+    <AssemblyName>mouse-mapper</AssemblyName>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>..\..\assets\app.manifest</ApplicationManifest>
+    <StartupObject>MouseMapper.App.App</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\app.ico" Link="Assets\app.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MouseMapper.Core\MouseMapper.Core.csproj" />
+    <ProjectReference Include="..\MouseMapper.Platform\MouseMapper.Platform.csproj" />
+  </ItemGroup>
+</Project>

@@ -2,7 +2,18 @@
 
 Every release is scanned on [VirusTotal](https://www.virustotal.com) before it is published. The links below point to the analysis of the exact files attached to each GitHub release. The SHA-256 in each link is the hash of the file, so you can compare it with `SHA256SUMS.txt` from the release and with your own download.
 
+## 0.2.0
+
+Scanned on 25 December 2026.
+
+| File | SHA-256 | VirusTotal | Result |
+|---|---|---|---|
+| `mouse-mapper-0.2.0-portable.zip` | `a946053e0de8baa31c9c578dd772c3c9a6170a21e0a0160ae06903c268f86468` | [scan](https://www.virustotal.com/gui/file/a946053e0de8baa31c9c578dd772c3c9a6170a21e0a0160ae06903c268f86468) | 0/68 – clean |
+| `mouse-mapper.exe` | `2a9a678448f64e9cc4a81811060f8fac719cfdd4e2fb4df905c53fd0bd83790f` | [scan](https://www.virustotal.com/gui/file/2a9a678448f64e9cc4a81811060f8fac719cfdd4e2fb4df905c53fd0bd83790f) | 0/69 – clean |
+
 ## 0.1.0
+
+Published under the app's first name, mouse-detector.
 
 Scanned on 25 December 2026.
 

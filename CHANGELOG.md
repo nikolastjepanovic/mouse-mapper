@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.0] – 2026-12-25
+
+### Added
+- **Lighting** page: finds devices with controllable lights (HID LampArray), draws every light where it sits on the device and sends colours directly to the device, also while another window has the focus.
+- Effects: one colour, breathing, colour cycle, rainbow wave, two-colour wave, sparkle, and rings that react to clicks and key presses; speed and brightness; colours by preset, hue slider or hex value.
+- Lighting profiles per device, stored in `lighting.json`. Devices are left alone until an effect is chosen and get their own lighting back on exit.
+
+### Changed
+- The app is now called **mouse-mapper** (was mouse-detector): new exe name, repository and settings folder (`%APPDATA%\mouse-mapper`). Settings from 0.1.0 are not moved automatically; copy the files from `%APPDATA%\mouse-detector` if you want to keep them.
+
 ## [0.1.0] – 2026-12-25
 
 ### Added
